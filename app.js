@@ -7,7 +7,8 @@ const specs={
  sm_settings:{title:'إعدادات الموقع',fields:[['brand_ar','اسم المؤسسة'],['whatsapp','واتساب بصيغة دولية بدون +'],['instagram','رابط إنستغرام','url'],['phone','رقم الاتصال'],['logo','رابط شعار الموقع'],['facebook','فيسبوك','url'],['tiktok','تيك توك','url'],['youtube','يوتيوب','url'],['catalog','رابط الكتالوج','url'],['payment_ar','تعليمات الدفع','textarea'],['shipping_ar','تفاصيل الشحن','textarea']]},
  sm_orders:{title:'الطلبات',fields:[['status','حالة الطلب','select','pending:جديد|reviewing:قيد المراجعة|quoted:تم إرسال السعر|completed:مكتمل|cancelled:ملغي']]}
 }
-function stableRowSort(a,b){const ao=Number(a?.sort_order),bo=Number(b?.sort_order);if(Number.isFinite(ao)&&Number.isFinite(bo)&&ao!==bo)return ao-bo;return String(a?.id||'').localeCompare(String(b?.id||''));}
+function stableRowSort(a,b){const ao=Number(a?.sort_order),bo=Number(b?.sort_order);if(Number.isFinite(ao)&&Number.isFinite(bo)&&ao!==bo)return ao-bo;const ac=String(a?.created_at||''),bc=String(b?.created_at||'');if(ac&&bc&&ac!==bc)return ac.localeCompare(bc);if(ac&&!bc)return -1;if(!ac&&bc)return 1;return String(a?.id||'').localeCompare(String(b?.id||''));}
+const adminProductNumber=r=>{const i=rows.findIndex(x=>x.id===r.id);return i>=0?i+1:''};
 let table='sm_products',rows=[],editing=null,demo=false,busy=false,productCategory='games',productGroup='all',playgroundRow='all';const demoData=structuredClone(SM_SEED);demoData.sm_orders=[];
 function notify(t){$('#message').textContent=t;$('#message').style.display='block';setTimeout(()=>$('#message').style.display='none',5000)}
 function start(){ $('#login').hidden=true;$('#workspace').hidden=false;$('#logout').hidden=false;$('#mode').textContent='متصل بقاعدة البيانات — التعديلات المنشورة تظهر للعملاء عند تحديث الصفحة.';$('#tabs').innerHTML=adminTabs.map(t=>`<button data-table="${t.table}" ${t.category?`data-product-category="${t.category}"`:''}>${t.label}</button>`).join('');load();}
@@ -87,8 +88,17 @@ function playgroundRowType(r){const m=String(r.aliases||'').match(/(?:^|\s)sm-ro
 function render(){
  const q=$('#search').value.trim();
  const categoryBar=$('#productCategories');
- let shown=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
- if(table==='sm_products'){
+ const numberQuery=table==='sm_products'&&/^#?\d+$/.test(q);
+ let shown;
+
+ if(numberQuery){
+  const wanted=Number(q.replace('#',''));
+  shown=rows.filter(r=>adminProductNumber(r)===wanted);
+ }else{
+  shown=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+ }
+
+ if(table==='sm_products'&&!numberQuery){
   shown=shown.filter(r=>r.category===productCategory);
   if(productGroup!=='all')shown=shown.filter(r=>(r.group_key||'other')===productGroup);
   categoryBar.hidden=false;
@@ -106,7 +116,7 @@ function render(){
   return;
  }
  const catLabel={games:'ألعاب',parts:'قطع الغيار',safety:'السلامة والحماية'};
- $('#records').innerHTML=shown.length?shown.map(r=>`<article>${table==='sm_products'?`<span class="adminProductNo">#${rows.findIndex(x=>x.id===r.id)+1}</span>`:''}${r.image?`<img src="${esc(safeURL(r.image))}" alt="">`:''}<div class="body"><h3>${esc(r.name_ar||r.title_ar||r.brand_ar||r.company||r.id)}</h3><p>${esc(r.city_ar||(table==='sm_products'?`${productGroupLabel(r.group_key)}`:r.slug||r.status||''))}</p>${table==='sm_products'?(r.price_visible===false?'<p class="requestPriceAdmin">السعر عند الطلب</p>':`<p>${esc(r.price)} ر.س / ${esc(r.unit_ar||'حبة')}${Number(r.discount_percent)>0?` · خصم ${esc(r.discount_percent)}%`:''}</p>`):(r.price!=null?`<p>${esc(r.price)} ر.س / ${esc(r.unit_ar)}</p>`:'')}${r.published===false?'<small>مخفي عن العملاء</small>':''}</div><div class="actions"><button data-edit="${esc(r.id)}">تعديل</button>${['sm_products','sm_centers','sm_pages'].includes(table)?`<button class="danger" data-delete="${esc(r.id)}">حذف</button>`:''}</div></article>`).join(''):'<article>لا توجد سجلات مطابقة.</article>';
+ $('#records').innerHTML=shown.length?shown.map(r=>`<article>${table==='sm_products'?`<span class="adminProductNo">#${adminProductNumber(r)}</span>`:''}${r.image?`<img src="${esc(safeURL(r.image))}" alt="">`:''}<div class="body"><h3>${esc(r.name_ar||r.title_ar||r.brand_ar||r.company||r.id)}</h3><p>${esc(r.city_ar||(table==='sm_products'?`${productGroupLabel(r.group_key)}`:r.slug||r.status||''))}</p>${table==='sm_products'?(r.price_visible===false?'<p class="requestPriceAdmin">السعر عند الطلب</p>':`<p>${esc(r.price)} ر.س / ${esc(r.unit_ar||'حبة')}${Number(r.discount_percent)>0?` · خصم ${esc(r.discount_percent)}%`:''}</p>`):(r.price!=null?`<p>${esc(r.price)} ر.س / ${esc(r.unit_ar)}</p>`:'')}${r.published===false?'<small>مخفي عن العملاء</small>':''}</div><div class="actions"><button data-edit="${esc(r.id)}">تعديل</button>${['sm_products','sm_centers','sm_pages'].includes(table)?`<button class="danger" data-delete="${esc(r.id)}">حذف</button>`:''}</div></article>`).join(''):'<article>لا توجد سجلات مطابقة.</article>';
 }
 function fieldHTML(def,editingRow){
  const [key,label,type='text',options]=def;
